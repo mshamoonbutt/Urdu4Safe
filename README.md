@@ -78,7 +78,8 @@ in `outputs/`. The run history and hashes are in
   exact commands, resume behaviour and expected outputs. Commands are marked
   tested or untested.
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) is the single current protocol.
-  Superseded plans are in `docs/archive/`.
+- The judge rubrics (harm and benign) are in `configs/judge.yaml`; the
+  intent-probe prompt and its scoring rubric are in `csjail/comprehension.py`.
 
 ```
 csjail/     library: conversion, schema, QA, splits, judge contract, pipeline, stats, Phase 2
