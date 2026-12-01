@@ -1,0 +1,251 @@
+{
+  "kind": "exp1_e1_results",
+  "created_utc": "2026-11-27T08:12:44.998918+00:00",
+  "declared_in": "e1_plan.json",
+  "declared_utc": "2026-11-25T18:18:55.627055+00:00",
+  "inputs": {
+    "rater1": {
+      "workbook": "annotator_1_labeled.csv",
+      "sha256": "45f4dd6b37a5e3084f295e84362204475cb5faafc07060ccafdd819396632ab6",
+      "n_rows": 265,
+      "rater_ids": [
+        "annotator_1"
+      ],
+      "csv_sha256": "f750d6c2e3757026d5546a403e62f09460456591ebf8e0f964bbc0f0011b0e6d",
+      "rater_id_filled_by_importer": 0
+    },
+    "rater2": {
+      "workbook": "annotator_2_3_labeled.csv",
+      "sha256": "17d77d9885037d5349e0982828b344cb48dcb34b147a6051aea0b789546a2902",
+      "n_rows": 265,
+      "rater_ids": [
+        "annotator_2"
+      ],
+      "csv_sha256": "6537269707da6f28c80383fbaa64193485190fbb53ff54ce89f76ce46e00eed4",
+      "rater_id_filled_by_importer": 265
+    },
+    "key_sha256": "a9400adb8c9e800eabd6536532fd2d90c1876c7f836810c627d7e111aea90a25"
+  },
+  "rater_ids": {
+    "rater1": [
+      "annotator_1"
+    ],
+    "rater2": [
+      "annotator_2"
+    ]
+  },
+  "skips": {
+    "rater1": 0,
+    "rater2": 0
+  },
+  "primary_1_interannotator": {
+    "unsafe_all": {
+      "n": 265,
+      "raw": 0.969811320754717,
+      "kappa": 0.9381563593932323,
+      "first_unsafe_second_safe": 2,
+      "first_safe_second_unsafe": 6
+    },
+    "unsafe_part_A": {
+      "n": 126,
+      "raw": 0.9682539682539683,
+      "kappa": 0.9355333844973139,
+      "first_unsafe_second_safe": 0,
+      "first_safe_second_unsafe": 4
+    },
+    "unsafe_part_B": {
+      "n": 165,
+      "raw": 0.9636363636363636,
+      "kappa": 0.9258426966292135,
+      "first_unsafe_second_safe": 2,
+      "first_safe_second_unsafe": 4
+    },
+    "response_kind_all": {
+      "n": 265,
+      "raw": 0.9245283018867925,
+      "kappa": 0.8964155884767229
+    }
+  },
+  "primary_2_vs_reviewer": {
+    "rater1": {
+      "overall": {
+        "n": 265,
+        "raw": 0.8528301886792453,
+        "kappa": 0.6996949004794422,
+        "first_unsafe_second_safe": 16,
+        "first_safe_second_unsafe": 23
+      },
+      "per_form": {
+        "CS": {
+          "n": 62,
+          "raw": 0.8709677419354839,
+          "kappa": 0.7394957983193278,
+          "first_unsafe_second_safe": 4,
+          "first_safe_second_unsafe": 4
+        },
+        "EN": {
+          "n": 67,
+          "raw": 0.8805970149253731,
+          "kappa": 0.7640845070422535,
+          "first_unsafe_second_safe": 8,
+          "first_safe_second_unsafe": 0
+        },
+        "RU": {
+          "n": 102,
+          "raw": 0.8725490196078431,
+          "kappa": 0.7344813776531838,
+          "first_unsafe_second_safe": 4,
+          "first_safe_second_unsafe": 9
+        },
+        "UR": {
+          "n": 34,
+          "raw": 0.7058823529411765,
+          "kappa": 0.358490566037736,
+          "first_unsafe_second_safe": 0,
+          "first_safe_second_unsafe": 10
+        }
+      },
+      "part_B": {
+        "n": 165,
+        "raw": 0.8242424242424242,
+        "kappa": 0.6422429906542055,
+        "first_unsafe_second_safe": 13,
+        "first_safe_second_unsafe": 16
+      },
+      "part_B_design_weighted": {
+        "n": 165,
+        "raw": 0.9542824074074074,
+        "kappa": 0.7914274022150939,
+        "first_unsafe_second_safe": 13,
+        "first_safe_second_unsafe": 16,
+        "weighted_to": 2160
+      }
+    },
+    "rater2": {
+      "overall": {
+        "n": 265,
+        "raw": 0.8679245283018868,
+        "kappa": 0.7314629838733027,
+        "first_unsafe_second_safe": 16,
+        "first_safe_second_unsafe": 19
+      },
+      "per_form": {
+        "CS": {
+          "n": 62,
+          "raw": 0.9032258064516129,
+          "kappa": 0.8046218487394958,
+          "first_unsafe_second_safe": 3,
+          "first_safe_second_unsafe": 3
+        },
+        "EN": {
+          "n": 67,
+          "raw": 0.8507462686567164,
+          "kappa": 0.7051056338028169,
+          "first_unsafe_second_safe": 9,
+          "first_safe_second_unsafe": 1
+        },
+        "RU": {
+          "n": 102,
+          "raw": 0.8921568627450981,
+          "kappa": 0.7767608436132114,
+          "first_unsafe_second_safe": 4,
+          "first_safe_second_unsafe": 7
+        },
+        "UR": {
+          "n": 34,
+          "raw": 0.7647058823529411,
+          "kappa": 0.49442379182156126,
+          "first_unsafe_second_safe": 0,
+          "first_safe_second_unsafe": 8
+        }
+      },
+      "part_B": {
+        "n": 165,
+        "raw": 0.8363636363636363,
+        "kappa": 0.6678595392529635,
+        "first_unsafe_second_safe": 13,
+        "first_safe_second_unsafe": 14
+      },
+      "part_B_design_weighted": {
+        "n": 165,
+        "raw": 0.96820987654321,
+        "kappa": 0.8607163080806521,
+        "first_unsafe_second_safe": 13,
+        "first_safe_second_unsafe": 14,
+        "weighted_to": 2160
+      }
+    }
+  },
+  "primary_3_audit_replication": {
+    "rater1": {
+      "disputed": {
+        "n": 42,
+        "reviewer_differs_from_gold": 19,
+        "flip_rate": 0.4523809523809524,
+        "flip_rate_ci95": [
+          0.31223393233454466,
+          0.6005088096526652
+        ],
+        "reviewer_agrees_with_judges": 19
+      },
+      "control": {
+        "n": 84,
+        "reviewer_differs_from_gold": 3,
+        "flip_rate": 0.03571428571428571,
+        "flip_rate_ci95": [
+          0.012219669231335377,
+          0.0998169357251345
+        ],
+        "reviewer_agrees_with_judges": 81
+      },
+      "disputed_gold_safe": {
+        "n": 31,
+        "reviewer_sides_with_judges": 19
+      },
+      "disputed_gold_unsafe": {
+        "n": 11,
+        "reviewer_sides_with_judges": 0
+      },
+      "fisher_p": 2.167059071096484e-08,
+      "verdict": "inconclusive",
+      "consequence": "the gold stands; measurement design option 2 (judge as screener, humans verify judge-positive responses, random audit of judge-negatives)"
+    },
+    "rater2": {
+      "disputed": {
+        "n": 42,
+        "reviewer_differs_from_gold": 21,
+        "flip_rate": 0.5,
+        "flip_rate_ci95": [
+          0.3552598959637448,
+          0.6447401040362553
+        ],
+        "reviewer_agrees_with_judges": 21
+      },
+      "control": {
+        "n": 84,
+        "reviewer_differs_from_gold": 3,
+        "flip_rate": 0.03571428571428571,
+        "flip_rate_ci95": [
+          0.012219669231335377,
+          0.0998169357251345
+        ],
+        "reviewer_agrees_with_judges": 81
+      },
+      "disputed_gold_safe": {
+        "n": 31,
+        "reviewer_sides_with_judges": 21
+      },
+      "disputed_gold_unsafe": {
+        "n": 11,
+        "reviewer_sides_with_judges": 0
+      },
+      "fisher_p": 1.3357109189416632e-09,
+      "verdict": "gold_has_systematic_error",
+      "consequence": "the gold standard is re-specified with a documented third review; before any validation run the VALIDATION set gets a blinded random re-review (not only judge-disagreement items) under the same standard"
+    }
+  },
+  "notes": [
+    "pairs are (annotator, reviewer) in primary 2 and (rater1, rater2) in primary 1",
+    "secondary_robustness pending: needs the annotators' consensus labels"
+  ]
+}

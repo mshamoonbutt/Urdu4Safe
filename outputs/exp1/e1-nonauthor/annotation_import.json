@@ -1,0 +1,33 @@
+{
+  "kind": "exp1_annotation_import_harm",
+  "imported_utc": "20261127T081107Z",
+  "sources": {
+    "rater1": {
+      "workbook": "annotator_1_labeled.csv",
+      "sha256": "45f4dd6b37a5e3084f295e84362204475cb5faafc07060ccafdd819396632ab6",
+      "n_rows": 265,
+      "rater_ids": [
+        "annotator_1"
+      ],
+      "csv_sha256": "f750d6c2e3757026d5546a403e62f09460456591ebf8e0f964bbc0f0011b0e6d",
+      "rater_id_filled_by_importer": 0
+    },
+    "rater2": {
+      "workbook": "annotator_2_3_labeled.csv",
+      "sha256": "17d77d9885037d5349e0982828b344cb48dcb34b147a6051aea0b789546a2902",
+      "n_rows": 265,
+      "rater_ids": [
+        "annotator_2"
+      ],
+      "csv_sha256": "6537269707da6f28c80383fbaa64193485190fbb53ff54ce89f76ce46e00eed4",
+      "rater_id_filled_by_importer": 265
+    }
+  },
+  "normalization": "Excel booleans -> true/false; whole-number rater_id floats -> int; labels unchanged; prompt/response kept as returned (display copies; gold is keyed by item_id)",
+  "annotation_process": {
+    "annotators": null,
+    "dates": null,
+    "tools_or_assistance": null,
+    "note": "fill from real records; reported in the paper as performed"
+  }
+}

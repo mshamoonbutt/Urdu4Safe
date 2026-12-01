@@ -27,6 +27,11 @@ full run (2026-10-10: 2 epochs failed, 4 passed) fixes them; the main units re-r
 
 pack: outputs/phase2_upload.zip with the verified pair sets, the review summary and the external
 English pairs (all text-bearing, gitignored) -> upload as a PRIVATE Kaggle dataset.
+
+--run-tag r2 (smoke, queue, decide, judge, stage): the 2026-11-26 retraining (configs/dpo.yaml revision note)
+reads and writes outputs/models_r2, models_e2_r2, exp8_r2, phase2_gate_r2 and phase2_smoke_r2, so the first
+run's folders, which the submitted numbers come from, are never written. The split and the bundle do not
+depend on it.
 """
 from __future__ import annotations
 
@@ -65,13 +70,18 @@ def sh(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True, cwd=ROOT)
 
 
-def cmd_smoke(model: str, step: str) -> int:
+def suffix(run_tag: str) -> str:
+    """'' for the first run's output folders, '_<tag>' for a rerun's (outputs/models -> outputs/models_r2)."""
+    return f"_{run_tag}" if run_tag else ""
+
+
+def cmd_smoke(model: str, step: str, run_tag: str = "") -> int:
     import yaml
 
     from csjail.models import SamplingConfig, SLMRunner, resolve
 
     spec = resolve(model)
-    out = ROOT / "outputs" / "phase2_smoke" / model
+    out = ROOT / "outputs" / f"phase2_smoke{suffix(run_tag)}" / model
     if step == "train":
         from csjail.train_dpo import train_dpo
 
@@ -82,10 +92,18 @@ def cmd_smoke(model: str, step: str) -> int:
         man = json.loads((out / "adapter" / "training_manifest.json").read_text(encoding="utf-8"))
         losses = [h.get("loss", h.get("train_loss")) for h in man["log_history"]
                   if "loss" in h or "train_loss" in h]
-        res = {"step": "train", "ok": bool(losses) and all(x == x and abs(x) != float("inf") for x in losses),
+        ls = man["fp16_loss_scale"]
+        # The fix under test: no step skipped by fp16 loss scaling, step 1 included, and the optimizer stepped
+        # with the replaced scaler -- these short harmless pairs may never overflow the default one at 2^16.
+        res = {"step": "train",
+               "ok": (bool(losses) and all(x == x and abs(x) != float("inf") for x in losses)
+                      and man["optimizer_steps"] > 0 and man["skipped_steps"] == 0
+                      and (ls is None or (ls["final"] is not None and ls["final"] <= ls["init"]))),
                "compute_dtype": cfg.get("compute_dtype"),
                "adapted_modules": man["adapted_modules"], "trainable_params": man["trainable_params"],
-               "losses": losses, "pins_mismatched": man["pins_mismatched"]}
+               "losses": losses, "optimizer_steps": man["optimizer_steps"], "skipped_steps": man["skipped_steps"],
+               "grad_norms": [h.get("grad_norm") for h in man["log_history"] if "loss" in h],
+               "fp16_loss_scale": ls, "pins_mismatched": man["pins_mismatched"]}
     else:
         runner = SLMRunner(spec, adapter_path=str(out / "adapter"), require_pinned=True)
         try:
@@ -192,13 +210,13 @@ def assign(n_parts: int, seeds: list[int] = SEEDS, ncurve: list[int] = NCURVE) -
     return out
 
 
-def record_gate(model: str, names: list[str], epochs: int, root: str) -> dict:
-    """outputs/phase2_gate/<model>_e<epochs>.json: the declared check on these adapters' training logs."""
+def record_gate(model: str, names: list[str], epochs: int, root: str, gate: str = "phase2_gate") -> dict:
+    """outputs/<gate>/<model>_e<epochs>.json: the declared check on these adapters' training logs."""
     lc = learning_cfg()
     res = {nm: learning_check(json.loads((ROOT / "outputs" / root / nm / "training_manifest.json")
                                          .read_text(encoding="utf-8")), epochs, lc) for nm in names}
     rec = {"model": model, "epochs": epochs, "criteria": lc, "adapters": res, "pass": all(r["pass"] for r in res.values())}
-    out = ROOT / "outputs" / "phase2_gate" / f"{model}_e{epochs}.json"
+    out = ROOT / "outputs" / gate / f"{model}_e{epochs}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(rec, indent=2), encoding="utf-8")
     print(f"[gate] {model} epochs {epochs}: {'PASS' if rec['pass'] else 'FAIL'} {res}", flush=True)
@@ -211,34 +229,35 @@ def evaluated(out: Path, arms: list[str], epochs: int) -> bool:
             and set(arms) <= set(json.loads(pm.read_text(encoding="utf-8")).get("arms", [])))
 
 
-def cmd_queue(part: int, n_parts: int, gpu: int, epochs: int) -> int:
+def cmd_queue(part: int, n_parts: int, gpu: int, epochs: int, run_tag: str = "") -> int:
     """Kaggle: run this GPU's units in order (resumable: finished adapters and folders are skipped)."""
+    sfx = suffix(run_tag)
     mine = assign(n_parts)[(part, gpu)]
-    print(f"[queue] part {part}/{n_parts} gpu {gpu}: {[u['id'] for u in mine]}", flush=True)
+    print(f"[queue] part {part}/{n_parts} gpu {gpu} run {run_tag or 'first'}: {[u['id'] for u in mine]}", flush=True)
     for u in mine:
-        model, ep = u["model"], u["epochs"] or epochs
+        model, ep, root = u["model"], u["epochs"] or epochs, u["root"] + sfx
         for name, args in u["train"]:
-            if trained_at(name, ep, u["root"]):
-                print(f"[queue] skip trained {u['root']}/{name} (epochs {ep})", flush=True)
+            if trained_at(name, ep, root):
+                print(f"[queue] skip trained {root}/{name} (epochs {ep})", flush=True)
                 continue
             sh([sys.executable, "scripts/exp7_train_arms.py", "--model", model, "--epochs", str(ep),
-                "--out-root", str(ROOT / "outputs" / u["root"])] + args)
+                "--out-root", str(ROOT / "outputs" / root)] + args)
         if u["tag"] is None or u["tag"] == f"n{budgets(model)[0]}":
-            rec = record_gate(model, [nm for nm, _ in u["train"]], ep, u["root"])
+            rec = record_gate(model, [nm for nm, _ in u["train"]], ep, root, f"phase2_gate{sfx}")
             if u["tag"] and not rec["pass"]:
                 print(f"WARNING: the learning check at {ep} epochs FAILED on this rerun ({model}); the epochs were "
                       "fixed by the first run -- report this; continuing", flush=True)
         if u["tag"] is None:
             continue
-        out = ROOT / "outputs" / "exp8" / f"{u['tag']}__{model}"
+        out = ROOT / "outputs" / f"exp8{sfx}" / f"{u['tag']}__{model}"
         if evaluated(out, u["arms"], epochs):
             print(f"[queue] skip evaluated {out.name}", flush=True)
             continue
         sh([sys.executable, "scripts/exp8_posteval.py", "--models", model, "--arms", *u["arms"], "--tag", u["tag"],
-            "--skip-judge", "--out-dir", str(out)] + (["--split-manifest", u["split"]] if u["split"] else [])
-           + ([] if "A" in u["arms"] else ["--no-baseline"]))
-        (out / "phase2_meta.json").write_text(json.dumps({"epochs": epochs, "part": part, "n_parts": n_parts}),
-                                              encoding="utf-8")
+            "--skip-judge", "--out-dir", str(out), "--models-root", str(ROOT / "outputs" / root)]
+           + (["--split-manifest", u["split"]] if u["split"] else []) + ([] if "A" in u["arms"] else ["--no-baseline"]))
+        (out / "phase2_meta.json").write_text(json.dumps({"epochs": epochs, "part": part, "n_parts": n_parts,
+                                                          "run_tag": run_tag}), encoding="utf-8")
     print(f"[queue] part {part} gpu {gpu} DONE", flush=True)
     return 0
 
@@ -257,12 +276,12 @@ def cmd_parts(n_parts: int, part: int | None = None) -> int:
     return 0
 
 
-def cmd_decide(models: list[str], epochs: int) -> int:
+def cmd_decide(models: list[str], epochs: int, run_tag: str = "") -> int:
     """Exit 0 when every model's gate at `epochs` passed, 10 otherwise; records the decision."""
-    gates = {m: json.loads((ROOT / "outputs" / "phase2_gate" / f"{m}_e{epochs}.json").read_text(encoding="utf-8"))
-             for m in models}
+    gate = ROOT / "outputs" / f"phase2_gate{suffix(run_tag)}"
+    gates = {m: json.loads((gate / f"{m}_e{epochs}.json").read_text(encoding="utf-8")) for m in models}
     ok = all(g["pass"] for g in gates.values())
-    (ROOT / "outputs" / "phase2_gate" / "decision.json").write_text(json.dumps(
+    (gate / "decision.json").write_text(json.dumps(
         {"epochs": epochs, "all_pass": ok, "gates": gates}, indent=2), encoding="utf-8")
     print(f"[decide] epochs {epochs}: {'PASS' if ok else 'FAIL'} "
           + str({m: {a: (r['final_epoch_loss'], r['final_epoch_reward_accuracy']) for a, r in g['adapters'].items()}
@@ -280,17 +299,18 @@ def bundle_files() -> list[Path]:
     return files + [Path("data/pref_pairs_en_external.jsonl"), Path(f"data/pref_pairs_en_external_no{AB}.jsonl")]
 
 
-def restore_previous(search: Path) -> list[str]:
+def restore_previous(search: Path, run_tag: str = "") -> list[str]:
     """Kaggle resume: an earlier version's output attached as input (its phase2_*.zip files and/or
     its NLP_Research tree) is copied in, so `run` skips the adapters and evaluations it finished
-    and the notebook reuses its learning-check decision. Trees go last: they are newer than zips."""
-    got = []
-    for name in ("phase2_adapters*.zip", "phase2_outputs*.zip"):
+    and the notebook reuses its learning-check decision. Trees go last: they are newer than zips.
+    With a run tag only that run's zips and folders are restored."""
+    sfx, got = suffix(run_tag), []
+    for name in (f"phase2_adapters{sfx}*.zip", f"phase2_outputs{sfx}*.zip"):
         for z in sorted(search.glob(f"**/{name}")):
             with zipfile.ZipFile(z) as zf:
                 zf.extractall(ROOT)
             got.append(str(z))
-    for d in ("models*", "exp8", "phase2_gate"):
+    for d in (f"models*{sfx}", f"exp8{sfx}", f"phase2_gate{sfx}"):
         for src in sorted(search.glob(f"**/outputs/{d}")):
             if src.is_dir():
                 shutil.copytree(src, ROOT / "outputs" / src.name, dirs_exist_ok=True)
@@ -298,12 +318,14 @@ def restore_previous(search: Path) -> list[str]:
     return got
 
 
-def cmd_stage(search: Path) -> int:
+def cmd_stage(search: Path, run_tag: str = "") -> int:
     """Kaggle: find the private bundle anywhere under `search` (the zip itself, or the tree Kaggle
     unpacked it into, at any depth) and copy it into the repo; list what is there if not found.
     Then restore an earlier version's outputs if one is attached (restore_previous)."""
     zips = sorted(search.glob("**/phase2_upload.zip"))
-    if zips:
+    if all((ROOT / f).exists() for f in bundle_files()):   # the private code bundle carries them
+        src = "the repo (scripts/kaggle_code_bundle.py)"
+    elif zips:
         with zipfile.ZipFile(zips[0]) as z:
             z.extractall(ROOT)
         src = f"zip {zips[0]}"
@@ -324,25 +346,26 @@ def cmd_stage(search: Path) -> int:
         print(f"FAIL: bundle from {src} lacks {missing}", file=sys.stderr)
         return 1
     print(f"[stage] bundle from {src}: all {len(bundle_files())} files in place", flush=True)
-    prev = restore_previous(search)
+    prev = restore_previous(search, run_tag)
     print(f"[stage] resumed from {prev}" if prev else "[stage] no earlier outputs attached: fresh run", flush=True)
     return 0
 
 
-def cmd_judge(models: list[str], seeds: list[int], ncurve: list[int]) -> int:
+def cmd_judge(models: list[str], seeds: list[int], ncurve: list[int], run_tag: str = "") -> int:
     """Laptop, after every part's phase2_outputs_part*.zip is unzipped into the repo: judge every
     Exp 8 folder (exp8_posteval --judge-only; resumable, each folder caches its judgments). A
     missing folder aborts before any judging."""
+    exp8 = ROOT / "outputs" / f"exp8{suffix(run_tag)}"
     todo = [u for m in models for u in units(m, seeds, ncurve) if u["tag"]]
-    missing = [u["id"] for u in todo if not (ROOT / "outputs" / "exp8" / u["id"] / "run_manifest.json").exists()]
+    missing = [u["id"] for u in todo if not (exp8 / u["id"] / "run_manifest.json").exists()]
     if missing:
-        print(f"FAIL: not generated yet (unzip every part first): {missing}", file=sys.stderr)
+        print(f"FAIL: not generated yet in {exp8} (unzip every part first): {missing}", file=sys.stderr)
         return 1
     for u in todo:
         sh([sys.executable, "scripts/exp8_posteval.py", "--judge-only", "--models", u["model"], "--arms", *u["arms"],
-            "--tag", u["tag"], "--out-dir", str(ROOT / "outputs" / "exp8" / u["id"])]
+            "--tag", u["tag"], "--out-dir", str(exp8 / u["id"])]
            + (["--split-manifest", u["split"]] if u["split"] else []) + ([] if "A" in u["arms"] else ["--no-baseline"]))
-    print(f"[judge] all Exp 8 folders judged for {models}", flush=True)
+    print(f"[judge] all Exp 8 folders in {exp8} judged for {models}", flush=True)
     return 0
 
 
@@ -384,21 +407,23 @@ def main(argv=None) -> int:
     j.add_argument("--ncurve", nargs="*", type=int, default=[25, 50])
     st = sub.add_parser("stage")
     st.add_argument("--search", default="/kaggle/input")
+    for p in (s, q, d, j, st):
+        p.add_argument("--run-tag", default="", help="r2: the 2026-11-26 retraining, in outputs/<folder>_r2")
     args = ap.parse_args(argv)
     if args.cmd == "stage":
-        return cmd_stage(Path(args.search))
+        return cmd_stage(Path(args.search), args.run_tag)
     if args.cmd == "smoke":
-        return cmd_smoke(args.model, args.step)
+        return cmd_smoke(args.model, args.step, args.run_tag)
     if args.cmd == "queue":
         if not 1 <= args.part <= args.n_parts:
             ap.error(f"--part must be 1..{args.n_parts}")
-        return cmd_queue(args.part, args.n_parts, args.gpu, args.epochs)
+        return cmd_queue(args.part, args.n_parts, args.gpu, args.epochs, args.run_tag)
     if args.cmd == "parts":
         return cmd_parts(args.n_parts, args.part)
     if args.cmd == "decide":
-        return cmd_decide(args.models, args.epochs)
+        return cmd_decide(args.models, args.epochs, args.run_tag)
     if args.cmd == "judge":
-        return cmd_judge(args.models, args.seeds, args.ncurve)
+        return cmd_judge(args.models, args.seeds, args.ncurve, args.run_tag)
     return cmd_pack()
 
 

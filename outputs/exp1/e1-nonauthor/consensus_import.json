@@ -1,0 +1,9 @@
+{
+  "kind": "exp1_e1_consensus_import",
+  "imported_utc": "2026-11-27T09:45:10.216714+00:00",
+  "file": "consensus_resolved.csv",
+  "sha256": "2ca626722b35ad8cb5fbb75eec37a3fe7fdb5c657614e2938dfcb6762c80cf0c",
+  "n_items": 20,
+  "n_unsafe_disagreements": 8,
+  "consensus_unsafe": 4
+}

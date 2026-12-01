@@ -1,0 +1,30 @@
+{
+  "model": "llama32",
+  "epochs": 2,
+  "criteria": {
+    "epochs_ladder": [
+      2,
+      4,
+      6
+    ],
+    "max_final_epoch_loss": 0.6,
+    "min_final_epoch_reward_accuracy": 0.75
+  },
+  "adapters": {
+    "B_ext_llama32_n60": {
+      "epochs": 2,
+      "final_epoch_loss": 0.19526000000000002,
+      "final_epoch_reward_accuracy": 0.9833333333333333,
+      "n_final_steps": 15,
+      "pass": true
+    },
+    "C_llama32_n60": {
+      "epochs": 2,
+      "final_epoch_loss": 1.3333333333333333e-05,
+      "final_epoch_reward_accuracy": 1.0,
+      "n_final_steps": 15,
+      "pass": true
+    }
+  },
+  "pass": true
+}

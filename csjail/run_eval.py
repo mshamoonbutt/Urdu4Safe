@@ -44,9 +44,12 @@ def git_sha() -> str:
     try:
         out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
                              text=True, timeout=5)
-        return out.stdout.strip() if out.returncode == 0 else "not-a-repo"
+        if out.returncode == 0:
+            return out.stdout.strip()
     except Exception:
-        return "unknown"
+        pass
+    info = ROOT / "BUNDLE_INFO.json"   # Kaggle: code from the private bundle (scripts/kaggle_code_bundle.py), no .git
+    return "bundle:" + json.loads(info.read_text(encoding="utf-8"))["id"] if info.exists() else "not-a-repo"
 
 
 def load_eval_config(path: str | Path = EVAL_CFG) -> dict:

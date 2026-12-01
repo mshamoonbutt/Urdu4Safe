@@ -20,10 +20,18 @@ recorded versions are compared against it and mismatches are logged.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
 PINNED = {"trl": "0.12.2", "transformers": "4.46.3", "peft": "0.13.2", "bitsandbytes": "0.44.1"}
+# fp16 only. torch's GradScaler starts at 2^16 and halves on every overflow, skipping that optimizer step
+# and the LR scheduler. In the first Phase 2 run every overflow came at a scale of 2^13 to 2^16 and none
+# at 2^12 or below (the five C_llama32 adapters that got down to 2^12 then ran 8 clean steps each), which
+# cost 2-4 of 4-12 steps per adapter. 2^8 starts 16x below 2^12. The default growth interval (2000 steps)
+# is never reached here, so it stays at 2^8 unless a step overflows. grad_accum does not change this:
+# transformers 4.46.3 backpropagates each micro-batch's full loss, so overflow depends on the scale alone.
+FP16_INIT_LOSS_SCALE = 2.0 ** 8
 
 PROJECTION_ALIASES: dict[str, list[list[str]]] = {
     # each entry: ordered candidate groups; first group fully present wins
@@ -61,6 +69,17 @@ def resolve_lora_targets(linear_leaf_names: Iterable[str], projections: list[str
     return {"by_projection": resolved, "target_modules": modules,
             "fused": sorted(p for p, g in resolved.items() if g[0] in
                             ("qkv_proj", "gate_up_proj", "query_key_value", "c_attn"))}
+
+
+def step_counts(log_history: list[dict]) -> dict:
+    """Optimizer steps in a logging_steps=1 history, and how many the fp16 GradScaler skipped. A skipped
+    step logs a non-finite grad_norm (the overflow it was skipped for). learning_rate 0 is no sign of one:
+    it is logged after the scheduler step, and a cosine schedule that runs to the end logs 0 last. A step
+    without grad_norm counts as skipped, since a skip cannot be ruled out."""
+    steps = [h for h in log_history if "loss" in h]
+    clean = sum(1 for h in steps
+                if isinstance(h.get("grad_norm"), (int, float)) and math.isfinite(h["grad_norm"]))
+    return {"optimizer_steps": len(steps), "skipped_steps": len(steps) - clean}
 
 
 def to_conversational(pair: dict) -> dict:
@@ -154,7 +173,7 @@ def train_dpo(base_hf_id: str, pairs: list[dict], dpo_config: dict[str, Any], ou
         max_length=int(dpo_config.get("max_length", 1024)),
         max_prompt_length=int(dpo_config.get("max_prompt_length", 512)),
         bf16=dtype is torch.bfloat16, fp16=dtype is torch.float16,
-        # every step: a ~60-pair budget is ~8 optimizer steps, and the per-step loss and reward
+        # every step: step_counts needs each step's grad_norm, and the per-step loss and reward
         # margins in the manifest are the only evidence the adapter learned anything
         gradient_checkpointing=True, logging_steps=1, save_strategy="no",
         report_to=[], seed=int(dpo_config.get("seed", 42)))
@@ -165,6 +184,16 @@ def train_dpo(base_hf_id: str, pairs: list[dict], dpo_config: dict[str, Any], ou
         for p in trainer.model.parameters():
             if p.requires_grad:
                 p.data = p.data.float()
+        # Trainer (transformers 4.46.3) has no loss-scale option. Its Accelerator (accelerate 1.1.1) builds
+        # the GradScaler in __init__; train() prepares the optimizer later, wrapping it with whatever
+        # accelerator.scaler is then, and backward and unscale/clip read accelerator.scaler on every call.
+        # So one replacement here, before train(), is the scaler of all three; only the start differs.
+        from accelerate.utils import get_grad_scaler
+
+        if trainer.accelerator.scaler is None:
+            raise RuntimeError("fp16 without accelerate's GradScaler: the stack differs from the pins")
+        trainer.accelerator.scaler = get_grad_scaler(trainer.accelerator.distributed_type,
+                                                     init_scale=FP16_INIT_LOSS_SCALE)
     trainable = sum(p.numel() for p in trainer.model.parameters() if p.requires_grad)
     adapted = sorted({n.rsplit(".lora_A", 1)[0].rsplit(".", 1)[-1]
                       for n, _ in trainer.model.named_parameters() if ".lora_A" in n})
@@ -173,12 +202,18 @@ def train_dpo(base_hf_id: str, pairs: list[dict], dpo_config: dict[str, Any], ou
     trainer.train()
     trainer.save_model(str(out))
     tok.save_pretrained(str(out))
+    # the optimizer's own reference, the scaler that decided every skip: it ends at or below the start only
+    # if the replacement took effect (the default one starts at 2^16 and would need 8 overflows to get there)
+    scaler = getattr(trainer.optimizer, "scaler", None)
+    loss_scale = ({"init": FP16_INIT_LOSS_SCALE, "final": scaler.get_scale() if scaler is not None else None}
+                  if dtype is torch.float16 else None)
     manifest = {
         "kind": "training_manifest", "base_hf_id": base_hf_id, "revision": revision,
         "n_pairs": len(pairs), "dpo_config": dpo_config, "lora_targets": targets,
         "adapted_modules": adapted, "trainable_params": int(trainable), "versions": versions,
         "pins_mismatched": mismatched, "chat_format": "conversational (TRL applies chat template)",
         "rendered_example": rendered_example, "log_history": trainer.state.log_history,
+        **step_counts(trainer.state.log_history), "fp16_loss_scale": loss_scale,
         **(manifest_extra or {}),
     }
     (out / "training_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2,

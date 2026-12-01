@@ -1,0 +1,28 @@
+{
+  "step": "train",
+  "ok": true,
+  "compute_dtype": "float16",
+  "adapted_modules": [
+    "down_proj",
+    "gate_up_proj",
+    "o_proj",
+    "qkv_proj"
+  ],
+  "trainable_params": 25165824,
+  "losses": [
+    0.6931,
+    0.6931,
+    0.6931471824645996
+  ],
+  "optimizer_steps": 2,
+  "skipped_steps": 0,
+  "grad_norms": [
+    4.4963788986206055,
+    6.259517192840576
+  ],
+  "fp16_loss_scale": {
+    "init": 256.0,
+    "final": 256.0
+  },
+  "pins_mismatched": {}
+}

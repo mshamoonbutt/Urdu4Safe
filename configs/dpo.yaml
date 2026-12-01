@@ -11,7 +11,7 @@ dpo:
   learning_rate: 5.0e-5
   epochs: 2
   per_device_batch: 2
-  grad_accum: 8                   # effective batch 16
+  grad_accum: 2                   # effective batch 4 (grad_accum 8, batch 16, before the 2026-11-26 revision)
   max_length: 1024
   max_prompt_length: 512
   optimizer: paged_adamw_8bit
@@ -28,6 +28,18 @@ dpo:
     # requested family is absent; the resolved modules and trainable-parameter
     # count are written to the adapter's training_manifest.json.
     target_projections: [q, k, v, o, gate, up, down]
+
+# Revision 2026-11-26 (declared before any retraining). All three reviewers found the Phase 2 adapters' 4-9
+# effective optimizer updates too few to interpret. Two causes: fp16 loss scaling started at 2^16 and skipped
+# the first 2-4 steps of every adapter while it scaled down (four adapters did not effectively train;
+# outputs/phase2_analysis/training.csv), and an effective batch of 16 on budgets of 39 (phi3) and 60 (llama32)
+# pairs left only 8 and 12 steps. The retraining changes these two and nothing else: grad_accum 8 -> 2
+# (effective batch 4: 40 and 60 steps at 4 epochs) and an initial loss scale of 2^8
+# (csjail/train_dpo.py FP16_INIT_LOSS_SCALE). Epochs stay 4 (fixed by the first run's learning check, which
+# is re-recorded at 2 and 4 epochs with the thresholds below); pairs, arms, budgets, seeds and the analysis
+# rules are as declared. It runs under run tag r2 (phase2_kaggle.py --run-tag r2): outputs/models_r2,
+# models_e2_r2, exp8_r2, phase2_gate_r2, phase2_analysis_r2. The first run's outputs/models, models_e2, exp8,
+# phase2_gate and phase2_analysis, which the submitted numbers come from, stay as they are.
 
 # Comparison arms (Exp 7/8). A and E are not trained.
 #

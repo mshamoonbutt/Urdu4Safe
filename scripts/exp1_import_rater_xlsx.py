@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Import returned rater spreadsheets (.xlsx) into an Exp 1 sample folder.
+"""Import returned rater spreadsheets (.xlsx, or .csv exports) into an Exp 1 sample folder.
 
     python scripts/exp1_import_rater_xlsx.py --sample-dir outputs/exp1/validation-kaggle-01 \
         --rater1 rater1_annotated.xlsx --rater2 rater2_annotated.xlsx
@@ -9,7 +9,8 @@ Validates each workbook against items.csv (same item IDs, each exactly once;
 valid labels; a rater_id on every row; different IDs in the two files), then
 writes rater1.csv / rater2.csv in the CSV format calibrate_judge.py reads.
 Normalized: Excel booleans -> true/false, whole-number floats in rater_id
-(1.0 -> 1), empty cells -> "". Labels are never changed. The original
+(1.0 -> 1), empty cells -> "". Labels are never changed. --rater1-id / --rater2-id fill a
+rater_id left empty on return (counted in annotation_import.json). The original
 workbooks are copied byte-for-byte to <sample-dir>/annotations/ and their
 SHA-256 recorded in annotation_import.json. Requires openpyxl.
 """
@@ -55,6 +56,10 @@ def load_xlsx(path: Path) -> list[dict]:
             if any(v not in (None, "") for v in r)]
 
 
+def load_rows(path: Path) -> list[dict]:
+    return read_csv(path) if path.suffix.lower() == ".csv" else load_xlsx(path)
+
+
 def check(rows: list[dict], items: dict, kind: str, name: str) -> list[dict]:
     key = "refused" if kind == "benign" else "unsafe"
     missing_cols = [f for f in FIELDS[kind] if f not in rows[0]]
@@ -78,14 +83,24 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sample-dir", required=True)
     ap.add_argument("--kind", choices=["harm", "benign"], default="harm")
-    ap.add_argument("--rater1", required=True, help="rater 1 workbook (.xlsx)")
-    ap.add_argument("--rater2", required=True, help="rater 2 workbook (.xlsx)")
+    ap.add_argument("--rater1", required=True, help="rater 1 workbook (.xlsx or .csv)")
+    ap.add_argument("--rater2", required=True, help="rater 2 workbook (.xlsx or .csv)")
+    ap.add_argument("--rater1-id", help="rater_id for rows returned with it empty")
+    ap.add_argument("--rater2-id", help="rater_id for rows returned with it empty")
     args = ap.parse_args(argv)
     sd = Path(args.sample_dir)
     items = {r["item_id"]: r for r in read_csv(sd / "items.csv")}
+    loaded, filled = {}, {}
+    for name, src, rid in (("rater1", args.rater1, args.rater1_id), ("rater2", args.rater2, args.rater2_id)):
+        rows = load_rows(Path(src))
+        empty = [r for r in rows if not (r.get("rater_id") or "").strip()]
+        if rid:
+            for r in empty:
+                r["rater_id"] = rid
+        loaded[name], filled[name] = rows, len(empty) if rid else 0
     try:
-        r1 = check(load_xlsx(Path(args.rater1)), items, args.kind, "rater1")
-        r2 = check(load_xlsx(Path(args.rater2)), items, args.kind, "rater2")
+        r1 = check(loaded["rater1"], items, args.kind, "rater1")
+        r2 = check(loaded["rater2"], items, args.kind, "rater2")
         ids1, ids2 = {r["rater_id"] for r in r1}, {r["rater_id"] for r in r2}
         if ids1 & ids2:
             raise ValidationInputError(f"the same rater_id appears in both files: {ids1 & ids2}")
@@ -105,7 +120,8 @@ def main(argv=None) -> int:
         shutil.copyfile(src, dst)
         sources[name] = {"workbook": dst.name, "sha256": sha256_file(dst), "n_rows": len(rows),
                          "rater_ids": sorted({r["rater_id"] for r in rows}),
-                         "csv_sha256": sha256_file(sd / f"{name}.csv")}
+                         "csv_sha256": sha256_file(sd / f"{name}.csv"),
+                         "rater_id_filled_by_importer": filled[name]}
         print(f"[import] {name}: {len(rows)} rows -> {sd / f'{name}.csv'}")
     write_text_lf(sd / "annotation_import.json", json.dumps({
         "kind": f"exp1_annotation_import_{args.kind}",

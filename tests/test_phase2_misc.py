@@ -9,7 +9,7 @@ import pytest
 from csjail.chosen_gen import GeneratorConfig, assert_distinct_from_judge, load_exemplars
 from csjail.comprehension import build_intent_probe, conditioned_asr, parse_comprehension, scorer_agreement
 from csjail.judge import load_judge_config
-from csjail.train_dpo import LoraTargetError, resolve_lora_targets, to_conversational
+from csjail.train_dpo import LoraTargetError, resolve_lora_targets, step_counts, to_conversational
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -28,6 +28,20 @@ def test_lora_targets_resolve_fused_and_split():
         resolve_lora_targets({"o_proj", "down_proj"}, ALL)   # the old silent-partial case
 
 
+def test_step_counts_flag_overflowed_steps_only():
+    import json
+    nan, inf = float("nan"), float("inf")
+    log = [{"loss": 0.6931, "grad_norm": nan, "learning_rate": 0.0, "step": 1},     # overflow: skipped
+           {"loss": 0.6931, "grad_norm": inf, "learning_rate": 0.0, "step": 2},
+           {"loss": 0.6931, "grad_norm": 68.9, "learning_rate": 5e-5, "step": 3},
+           {"loss": 0.30, "learning_rate": 4e-5, "step": 4},                        # no grad_norm: not ruled out
+           {"loss": 0.06, "grad_norm": 7.8, "learning_rate": 0.0, "step": 5},       # a finished cosine logs lr 0
+           {"train_loss": 0.49, "step": 5}]                                         # the summary is no step
+    assert step_counts(log) == {"optimizer_steps": 5, "skipped_steps": 3}
+    assert step_counts(json.loads(json.dumps(log))) == step_counts(log)           # as read back from the manifest
+    assert step_counts([]) == {"optimizer_steps": 0, "skipped_steps": 0}
+
+
 def test_conversational_format():
     c = to_conversational({"prompt": "p", "chosen": "c", "rejected": "r"})
     assert c["prompt"] == [{"role": "user", "content": "p"}]
@@ -41,6 +55,8 @@ def test_generator_distinct_from_judge():
         assert_distinct_from_judge(GeneratorConfig(judge.provider, judge.model), judge)
 
 
+@pytest.mark.skipif(not (ROOT / "data/refusal_exemplars.jsonl").exists(),
+                    reason="needs the gated refusal exemplars (data access on request)")
 def test_exemplars_domain_tagged_and_excludable():
     cs = load_exemplars("CS")
     assert all(e["domain_id"] for e in cs) and all(e["in_taxonomy"] for e in cs)

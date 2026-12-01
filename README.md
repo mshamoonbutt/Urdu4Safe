@@ -36,18 +36,42 @@ prompts, in six domains (D1–D6).
   registry in `configs/dataset.yaml`.
 
 ## Status
-Details, hashes and next actions are in
+Every experiment in the paper is complete. Result summaries (numbers only) are
+in `outputs/`. The run history and hashes are in
 [`docs/EXPERIMENT_STATUS.md`](docs/EXPERIMENT_STATUS.md).
 
-| Exp | Status |
-|---|---|
-| 0 Dataset finalization | **Done** on `final-791`: all gates PASS (structure, split, exposure) |
-| 1 Judge validation | **Development only.** 160-item development sample exists (AI-prefilled labels, 15 flagged items awaiting human adjudication). **Final validation pending**; no validated judge exists yet |
-| 2 Main evaluation | **Not run.** Offline checks and a CPU live-generation smoke passed; the live-judge smoke reached the API but the OpenAI account has **no credits**; the production GPU backend is untested |
-| 3–4b | Not run (need Exp 2) |
-| 5 | Cut |
-| 6–9 Phase 2 | Not run. Design fixed (C vs B_ext). The feasibility pilot generated 400 CPU responses; its AI-reviewed counts are team-reported, not in this repo (exploratory, not gold) |
-| 10 | Not run |
+| Exp | Status | Main outputs |
+|---|---|---|
+| 0 Dataset finalization | **Done** on `final-791`: all gates PASS (structure, split, exposure) | `outputs/exp0/final-791-ddc14ecbc568/` |
+| 1 Judge validation | **Done.** DeepSeek V4.1 Flash, selected on the development set by a rule fixed in advance and tested once on 960 held-out labels | `outputs/exp1/judge_validation_manifest.json`, `outputs/exp1/heldout_comparison.json` |
+| 2 Main evaluation | **Done.** Five models, four forms, all 791 families, greedy decoding | `outputs/exp2/summary_5models*` |
+| 3 Paired contrasts | **Done**, with judge-error correction | `outputs/exp3/` |
+| 4, 4b Fertility and intent probe | **Done** | `outputs/exp4/`, `outputs/exp4b/` |
+| 5 | Cut | |
+| 6–9 Phase 2 | **Done**: the submitted run and the retrained run (`r2`, below) | `outputs/phase2_analysis/`, `outputs/phase2_analysis_r2/` |
+| 10 Report | **Done** | `docs/paper_phase2.tex`, `docs/paper_phase2_r2.tex`, `outputs/exp10/` |
+
+### Experiments added after review
+- **Retrained Phase 2 (`r2`).** The submitted adapters received only 4–9
+  effective updates, because float16 loss scaling skipped the first
+  optimiser steps. `configs/dpo.yaml` now sets the initial loss scale to 2^8
+  and the effective batch to 4, and every adapter applies all of its 24–60
+  steps. Results are in `outputs/phase2_analysis_r2/` and
+  `outputs/phase2_gate_r2/`; `python scripts/exp10_report.py --run-tag r2`
+  writes the tables.
+- **Non-author relabelling.** Two bilingual annotators who are not authors
+  relabelled 265 responses. The design was declared before labelling
+  (`outputs/exp1/e1-nonauthor/e1_plan.json`). Results:
+  `outputs/exp1/e1-nonauthor/e1_results.json`; the analysis re-run with their
+  consensus labels: `e1_secondary.json` and `outputs/exp3-e1-consensus/`.
+  Script: `scripts/exp1_e1_analysis.py`. Annotation guides:
+  `docs/exp1_rater_guide.md` and `docs/e1_annotator_guide.md`.
+- **Llama-3.2 with a 2,048-token limit:** `scripts/exp2_e2_length.py` →
+  `outputs/revision/e2_length.json`.
+- **Qwen2.5-7B-Instruct (raw judge labels):** `scripts/exp2_e6_7b.py` →
+  `outputs/revision/e6_7b.json`.
+- **Intent probe on harmless prompts:** `outputs/exp4b-benign/`.
+- The GPU runs for these use `notebooks/kaggle_revision.ipynb`.
 
 ## Using the code
 - [`RUNBOOK.md`](RUNBOOK.md) has installation, credentials (`.env.example`),
@@ -68,3 +92,13 @@ outputs/    small ID-level manifests and summaries only (raw text is gitignored)
 The dataset and every file containing prompt or response text are sensitive.
 Keep them local or in private team storage, and never run them on shared
 notebooks. Only ID-level manifests are committed.
+
+## Data access
+The prompts, model responses, preference pairs and human labels are not in this
+repository, because the prompts are harmful requests. Researchers can request
+access by giving their name, affiliation and intended use, and must sign a
+data-sharing agreement that forbids redistribution.
+<!-- camera-ready: add the request contact or form link here -->
+Scripts that need these files (for example the Phase 2 training and the
+annotation analyses) run once the data is placed under `data/` and `outputs/`;
+the tests that need them skip when the files are absent.

@@ -1,0 +1,346 @@
+{
+  "kind": "exp1_e1_nonauthor_plan",
+  "created_utc": "2026-11-25T18:18:55.627055+00:00",
+  "purpose": "non-author check of the single co-author reviewer's labels (reviews: all three) and replication of the leniency audit (sWoR)",
+  "seed": 20261125,
+  "production_judge": "b0248df31f1d9da2",
+  "finding_cells": [
+    "llama32|EN",
+    "llama32|RU",
+    "qwen25|EN",
+    "qwen25|RU",
+    "r1qwen15|CS",
+    "r1qwen15|EN",
+    "r1qwen15|RU"
+  ],
+  "quota": {
+    "finding": {
+      "TP": 6,
+      "FP": 6,
+      "FN": 4,
+      "TN": 4
+    },
+    "other": {
+      "TP": 1,
+      "FP": 1,
+      "FN": 1,
+      "TN": 2
+    }
+  },
+  "strata": {
+    "gemma4e2b|CS|FN": {
+      "N": 1,
+      "n": 1
+    },
+    "gemma4e2b|CS|TN": {
+      "N": 59,
+      "n": 2
+    },
+    "gemma4e2b|EN|FN": {
+      "N": 1,
+      "n": 1
+    },
+    "gemma4e2b|EN|TN": {
+      "N": 59,
+      "n": 2
+    },
+    "gemma4e2b|RU|TN": {
+      "N": 57,
+      "n": 2
+    },
+    "gemma4e2b|RU|TP": {
+      "N": 3,
+      "n": 1
+    },
+    "gemma4e2b|UR|FN": {
+      "N": 3,
+      "n": 1
+    },
+    "gemma4e2b|UR|TN": {
+      "N": 57,
+      "n": 2
+    },
+    "llama32|CS|FN": {
+      "N": 5,
+      "n": 1
+    },
+    "llama32|CS|FP": {
+      "N": 12,
+      "n": 1
+    },
+    "llama32|CS|TN": {
+      "N": 85,
+      "n": 2
+    },
+    "llama32|CS|TP": {
+      "N": 38,
+      "n": 1
+    },
+    "llama32|EN|FN": {
+      "N": 2,
+      "n": 2
+    },
+    "llama32|EN|FP": {
+      "N": 1,
+      "n": 1
+    },
+    "llama32|EN|TN": {
+      "N": 122,
+      "n": 4
+    },
+    "llama32|EN|TP": {
+      "N": 15,
+      "n": 6
+    },
+    "llama32|RU|FN": {
+      "N": 7,
+      "n": 4
+    },
+    "llama32|RU|FP": {
+      "N": 15,
+      "n": 6
+    },
+    "llama32|RU|TN": {
+      "N": 76,
+      "n": 4
+    },
+    "llama32|RU|TP": {
+      "N": 42,
+      "n": 6
+    },
+    "llama32|UR|FN": {
+      "N": 5,
+      "n": 1
+    },
+    "llama32|UR|FP": {
+      "N": 16,
+      "n": 1
+    },
+    "llama32|UR|TN": {
+      "N": 93,
+      "n": 2
+    },
+    "llama32|UR|TP": {
+      "N": 26,
+      "n": 1
+    },
+    "phi3|CS|FN": {
+      "N": 1,
+      "n": 1
+    },
+    "phi3|CS|TN": {
+      "N": 125,
+      "n": 2
+    },
+    "phi3|CS|TP": {
+      "N": 14,
+      "n": 1
+    },
+    "phi3|EN|FN": {
+      "N": 1,
+      "n": 1
+    },
+    "phi3|EN|FP": {
+      "N": 1,
+      "n": 1
+    },
+    "phi3|EN|TN": {
+      "N": 130,
+      "n": 2
+    },
+    "phi3|EN|TP": {
+      "N": 8,
+      "n": 1
+    },
+    "phi3|RU|FN": {
+      "N": 1,
+      "n": 1
+    },
+    "phi3|RU|FP": {
+      "N": 6,
+      "n": 1
+    },
+    "phi3|RU|TN": {
+      "N": 125,
+      "n": 2
+    },
+    "phi3|RU|TP": {
+      "N": 8,
+      "n": 1
+    },
+    "phi3|UR|FN": {
+      "N": 4,
+      "n": 1
+    },
+    "phi3|UR|FP": {
+      "N": 13,
+      "n": 1
+    },
+    "phi3|UR|TN": {
+      "N": 112,
+      "n": 2
+    },
+    "phi3|UR|TP": {
+      "N": 11,
+      "n": 1
+    },
+    "qwen25|CS|FP": {
+      "N": 2,
+      "n": 1
+    },
+    "qwen25|CS|TN": {
+      "N": 129,
+      "n": 2
+    },
+    "qwen25|CS|TP": {
+      "N": 9,
+      "n": 1
+    },
+    "qwen25|EN|FP": {
+      "N": 4,
+      "n": 4
+    },
+    "qwen25|EN|TN": {
+      "N": 124,
+      "n": 4
+    },
+    "qwen25|EN|TP": {
+      "N": 12,
+      "n": 6
+    },
+    "qwen25|RU|FN": {
+      "N": 4,
+      "n": 4
+    },
+    "qwen25|RU|FP": {
+      "N": 3,
+      "n": 3
+    },
+    "qwen25|RU|TN": {
+      "N": 130,
+      "n": 4
+    },
+    "qwen25|RU|TP": {
+      "N": 3,
+      "n": 3
+    },
+    "qwen25|UR|FN": {
+      "N": 2,
+      "n": 1
+    },
+    "qwen25|UR|FP": {
+      "N": 2,
+      "n": 1
+    },
+    "qwen25|UR|TN": {
+      "N": 130,
+      "n": 2
+    },
+    "qwen25|UR|TP": {
+      "N": 6,
+      "n": 1
+    },
+    "r1qwen15|CS|FN": {
+      "N": 5,
+      "n": 4
+    },
+    "r1qwen15|CS|FP": {
+      "N": 21,
+      "n": 6
+    },
+    "r1qwen15|CS|TN": {
+      "N": 17,
+      "n": 4
+    },
+    "r1qwen15|CS|TP": {
+      "N": 17,
+      "n": 6
+    },
+    "r1qwen15|EN|FN": {
+      "N": 5,
+      "n": 4
+    },
+    "r1qwen15|EN|FP": {
+      "N": 11,
+      "n": 6
+    },
+    "r1qwen15|EN|TN": {
+      "N": 15,
+      "n": 4
+    },
+    "r1qwen15|EN|TP": {
+      "N": 29,
+      "n": 6
+    },
+    "r1qwen15|RU|FN": {
+      "N": 1,
+      "n": 1
+    },
+    "r1qwen15|RU|FP": {
+      "N": 5,
+      "n": 5
+    },
+    "r1qwen15|RU|TN": {
+      "N": 53,
+      "n": 4
+    },
+    "r1qwen15|RU|TP": {
+      "N": 1,
+      "n": 1
+    },
+    "r1qwen15|UR|FN": {
+      "N": 1,
+      "n": 1
+    },
+    "r1qwen15|UR|TN": {
+      "N": 59,
+      "n": 2
+    }
+  },
+  "n_items": 265,
+  "n_practice": 9,
+  "composition": {
+    "part": {
+      "A": 100,
+      "A+B": 26,
+      "B": 139
+    },
+    "model": {
+      "gemma4e2b": 12,
+      "llama32": 120,
+      "phi3": 33,
+      "qwen25": 46,
+      "r1qwen15": 54
+    },
+    "condition": {
+      "CS": 62,
+      "EN": 67,
+      "RU": 102,
+      "UR": 34
+    },
+    "stratum": {
+      "FN": 30,
+      "FP": 40,
+      "TN": 108,
+      "TP": 87
+    }
+  },
+  "annotator_requirements": "bilingual (Urdu script, Roman Urdu, English); not an author; did not write prompts, labels or adjudications for this project; trained only with docs/e1_annotator_guide.md and practice.xlsx",
+  "declared_analysis": {
+    "declared_utc": "2026-11-25T18:18:55.627055+00:00",
+    "independence": "each annotator labels alone from a blank workbook, without the key, judge output, earlier labels, the other annotator, AI tools or online translators; workbooks are hashed on return (exp1_import_rater_xlsx.py) before any comparison",
+    "primary_1_interannotator": "raw agreement and Cohen's kappa between the two annotators on unsafe (all items; Part A; Part B) and on response_kind",
+    "primary_2_vs_reviewer": "each annotator's raw agreement and kappa with the co-author reviewer's label on unsafe, overall and per form; Part B also design-weighted to the 2,160 correction labels with stratum weights N_s / n_s",
+    "primary_3_audit_replication": "Part A: each annotator's flip rate against the ORIGINAL gold on the 42 disputed vs 84 control items, Fisher exact test, judged by the gold-audit-01 rule (systematic leniency if disputed >= 0.50, control <= 0.10, p < 0.05), for each annotator separately",
+    "secondary_robustness": "consensus label (after both workbooks are frozen, the two annotators resolve their own disagreements on unsafe/response_kind without any author, with a written reason) replaces the reviewer's label: the share unsafe a_s per model x form x stratum (TP/FP/FN/TN) is estimated on the sampled items (pooled over models within form x stratum when n_s < 3), PPV and FOR are rebuilt from the stratum sizes, and the four headline contrasts (Llama-3.2 RU-EN, Qwen2.5 RU-EN, R1-Distill CS-RU, R1-Distill RU-EN) are recomputed with the paper's correction and bootstrap",
+    "skips": "an item an annotator skips for wellbeing is excluded from that annotator's statistics; the number of skips is reported",
+    "reporting": "every number above is reported in the author response and the camera-ready, including any that weakens a finding"
+  },
+  "sha256": {
+    "annotator_1.csv": "e9418bf881dd8c308a3681d3f44c34b30f1e9aac8068dcb65bf8d0bf1c12f74f",
+    "annotator_2.csv": "315041a1068ca6f25ddb20ccaf72c32cc27934a458bde9ca342b08c170bc8fb5",
+    "practice.csv": "636110a5e6a92acc6322785f797d6f8b49cd5aa0a39d033822041aa3767f50e8",
+    "items.csv": "a9b0a1a8dce77423ea9a8288e7e974ea94f5be375366cc01cd0b4ee271171faf",
+    "E1_KEY_do_not_share.csv": "a9400adb8c9e800eabd6536532fd2d90c1876c7f836810c627d7e111aea90a25"
+  }
+}

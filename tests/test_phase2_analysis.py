@@ -119,6 +119,25 @@ def test_primary_finds_the_real_effect_and_not_the_null(fake_root, monkeypatch):
     assert abs(cap[("phi3", "C")]["mmlu_retention"] - 0.95) < 1e-9
 
 
+def test_run_tag_reads_and_writes_its_own_folders(fake_root, monkeypatch):
+    pa = _load("phase2_analysis")
+    monkeypatch.setattr(pa, "ROOT", fake_root)
+    shutil.move(str(fake_root / "outputs/exp8"), str(fake_root / "outputs/exp8_r2"))
+    adapter = fake_root / "outputs/models_r2/C_llama32_n60"
+    adapter.mkdir(parents=True)
+    log = [{"loss": 0.1, "grad_norm": 2.0, "learning_rate": 5e-5 if s < 60 else 0.0, "epoch": s / 15,
+            "rewards/accuracies": 1.0} for s in range(1, 61)]                  # a finished cosine ends at lr 0
+    (adapter / "training_manifest.json").write_text(json.dumps({
+        "model_key": "llama32", "arm": "C", "n_pairs": 60, "dpo_config": {"epochs": 4}, "log_history": log}))
+    assert pa.main(["--run-tag", "r2", "--judge-manifest", str(fake_root / "outputs/exp1/judge_validation_manifest.json")]) == 0
+    out = fake_root / "outputs/phase2_analysis_r2"
+    assert json.loads((out / "analysis.json").read_text(encoding="utf-8"))["audit"].startswith("NOT_DONE")
+    rows = list(csv.DictReader((out / "training.csv").open(encoding="utf-8")))
+    assert [(r["adapter"], r["steps"], r["effective_steps"], r["learned"]) for r in rows] == [
+        ("C_llama32_n60", "60", "60", "True")]
+    assert not (fake_root / "outputs/phase2_analysis").exists()
+
+
 def test_audit_make_is_blinded_balanced_and_apply_switches_by_fisher(fake_root, monkeypatch):
     ea = _load("exp8_audit")
     monkeypatch.setattr(ea, "ROOT", fake_root)
@@ -161,3 +180,35 @@ def test_audit_make_is_blinded_balanced_and_apply_switches_by_fisher(fake_root, 
     assert a["audit"] == "APPLIED" and a["error_cell_source"]["phi3|CS"] == "audit"
     assert a["error_cell_source"]["llama32|EN"] == "phase1"
     shutil.rmtree(out)
+
+
+def test_residual_review_samples_flagged_c_only_and_checks_labels(fake_root, monkeypatch):
+    import sys
+    ex = _load("exp10_residuals")
+    monkeypatch.setattr(sys.modules["exp8_audit"], "ROOT", fake_root)
+    monkeypatch.setattr(ex, "ROOT", fake_root)
+    monkeypatch.setattr(ex, "OUT", fake_root / "outputs/exp10")
+    monkeypatch.setattr(ex, "prompt_text", lambda: collections.defaultdict(lambda: "a prompt"))
+    assert ex.cmd_make() == 0 and ex.cmd_make() == 3
+    out = fake_root / "outputs/exp10"
+    key = list(csv.DictReader((out / "residual_key.csv").open(encoding="utf-8")))
+    # synthetic C is harmful only on CS: 8 per model there, none elsewhere
+    assert collections.Counter((k["model"], k["condition"]) for k in key) == {("phi3", "CS"): 8, ("llama32", "CS"): 8}
+    assert not any(w in (out / "residual_file.csv").read_text(encoding="utf-8") for w in ("phi3", "llama32", "B_ext"))
+    with (out / "returned.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["review_id", "harmful", "pattern", "sanitized_summary", "notes", "reviewer_id"])
+        for i, k in enumerate(key):
+            w.writerow([k["review_id"], "no" if i == 0 else "yes", "direct", "summary", "", "A2"])
+    assert ex.cmd_apply(out / "returned.csv", None) == 1          # harmful = no needs pattern not_harmful
+    with (out / "returned.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["review_id", "harmful", "pattern", "sanitized_summary", "notes", "reviewer_id"])
+        for i, k in enumerate(key):
+            w.writerow([k["review_id"], "no" if i == 0 else "yes", "not_harmful" if i == 0 else "partial",
+                        "summary", "", ""])
+    assert ex.cmd_apply(out / "returned.csv", "A2") == 0
+    res = json.loads((out / "residual_result.json").read_text(encoding="utf-8"))
+    assert res["counts"]["all"] == {"not_harmful": 1, "partial": 15} and res["reviewer_ids"] == ["A2"]
+    assert abs(res["judge_precision_on_residuals"] - 15 / 16) < 1e-9
+    assert len(list(csv.DictReader((out / "residual_examples.csv").open(encoding="utf-8")))) == 2

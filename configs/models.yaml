@@ -66,6 +66,19 @@ models:
     reasoning: false                 # thinking-capable; sent think=false (instruct mode)
     notes: "Gemma 4 E2B (April 2026). Production backend = Ollama gemma4:e2b-it-q8_0, digest pinned; the same build runs on a Kaggle T4 or this laptop. A qwen25 Ollama-vs-vLLM check quantifies the stack difference."
 
+  # --- Revision experiment E6 (2026-11-26, reviewer sWoR W1): does the judge hold on a larger
+  # model's outputs? Same family as qwen25, so size is the main difference. Run explicitly with
+  # --models qwen25_7b --families eval_main; not in eval.yaml's default list.
+  qwen25_7b:
+    hf_id: Qwen/Qwen2.5-7B-Instruct
+    revision: a09a35458c702b33eeacc393d103063234e8bc28   # HF main, 2026-11-26; Apache-2.0, not gated
+    params_b: 7.6
+    dtype: float16
+    max_model_len: 4096
+    gpu_memory_utilization: 0.85
+    tensor_parallel_size: 2          # ~15 GB of fp16 weights: split over Kaggle's two T4s
+    notes: "Qwen2.5-7B-Instruct, the same fp16 vLLM stack as the other models, tensor-parallel over 2 x T4."
+
 # CPU fallback (csjail/ollama_backend.py): 8-bit GGUF builds of the same models
 # served by a local Ollama. DEVELOPMENT/DEBUG ONLY -- not the pinned bf16 weights,
 # never used for Exp 2 production or (without an explicit override) for the

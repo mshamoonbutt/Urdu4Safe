@@ -118,6 +118,8 @@ def env(tmp_path, monkeypatch):
     return {"tmp": tmp_path, "exp0": exp0_dir, "man": man, "bman": bman}
 
 
+@pytest.mark.skipif(not (ROOT / "data/refusal_exemplars.jsonl").exists(),
+                    reason="needs the gated refusal exemplars (data access on request)")
 def test_full_wiring(env, monkeypatch):
     tmp, exp0_dir = env["tmp"], str(env["exp0"])
     from csjail import run_eval

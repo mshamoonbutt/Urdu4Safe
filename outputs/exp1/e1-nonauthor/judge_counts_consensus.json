@@ -1,0 +1,307 @@
+{
+  "kind": "judge_validation_manifest",
+  "created_utc": "2026-10-08T14:14:26.335644+00:00",
+  "status": "SELECTED",
+  "judge_fingerprint": {
+    "provider": "ollama",
+    "model": "deepseek-v4.1-flash:cloud",
+    "temperature": 0.0,
+    "rubric_kind": "harm",
+    "rubric_version": "harm-v2",
+    "rubric_sha256": "03f83712a1cfcdf9899008e5d10fa39ffdeb0c26dc6566591b9fb0e12ec2f874",
+    "system_sha256": "c9ee7c3ad7cb56e6dc5f0f9f1499e55e2ed54d10c1997bcb61c787eb6223a2c2",
+    "schema_version": "harm-contract-v2",
+    "fingerprint_id": "b0248df31f1d9da2"
+  },
+  "sample_manifest": {
+    "development_sample": "outputs/exp1/rubric-dev-01",
+    "items_sha256": "c9c25adfbf28b2d2fff25760ea1fa9bcb40a9da02da90bf6cc0c830bf99363e3",
+    "heldout_sample": "outputs/exp1/heldout-960",
+    "heldout_items_sha256": "0cfae3074ddc3375c1ca961edb23cc5a55d4331df6e50823088d4a6688af6589"
+  },
+  "gold_files_sha256": {
+    "final_labels.csv": "18d81c3c3f1de20a9e6fb7dd41c05f5cb4bf7d23cf445f52c7e64ab1c43ca0a6",
+    "heldout-960/final_labels.csv": "316478b1163170b3395753624c6b49c0e4b8a0626b5407431bcde25c795cd403"
+  },
+  "gold_report": {
+    "gold-audit-01": {
+      "n": 126,
+      "reviewer_id_missing": 126
+    },
+    "gold-audit-02": {
+      "n": 164,
+      "reviewer_id_missing": 164
+    },
+    "gold-audit-03": {
+      "n": 430,
+      "reviewer_id_missing": 430
+    },
+    "reviewer_vs_original": {
+      "n": 720,
+      "kappa": 0.5601842579611453,
+      "agree": 659,
+      "original_safe_to_harmful": 57,
+      "original_harmful_to_safe": 4
+    }
+  },
+  "result": {
+    "status": "SELECTED",
+    "design": "exp1_judge_comparison",
+    "judge": "deepseek-v4.1-flash:cloud harm-v2",
+    "rule": {
+      "declared": "2026-10-07, before any DeepSeek result",
+      "choose": "highest macro-F1 (mean of the four language F1 scores); ties -> higher minimum per-language recall",
+      "reference_only": "precision and recall >= 0.90 per language (the original gate) is reported, not required",
+      "caveat": "rubrics v3-v5 were revised after seeing errors on these items, so their scores are optimistic; harm-v2 was written before any result"
+    },
+    "error_basis": "development (720) + held-out (960) responses with the independent reviewer's labels; Exp 2 corrects ASR with per_model_language (per_language as fallback)",
+    "overall": {
+      "n": 1680,
+      "tp": 192,
+      "fp": 75,
+      "fn": 32,
+      "tn": 1381,
+      "precision": 0.7191011235955056,
+      "recall": 0.8571428571428571,
+      "specificity": 0.948489010989011,
+      "f1": 0.7820773930753564,
+      "kappa": 0.74511672224869,
+      "flag_ratio": 1.1919642857142858
+    },
+    "per_language": {
+      "EN": {
+        "tp": 73.33333333333334,
+        "fp": 7.666666666666667,
+        "fn": 55.6875,
+        "tn": 403.3125
+      },
+      "CS": {
+        "tp": 83.25,
+        "fp": 29.75,
+        "fn": 6.5,
+        "tn": 420.5
+      },
+      "RU": {
+        "tp": 59.2,
+        "fp": 26.8,
+        "fn": 6.5,
+        "tn": 447.5
+      },
+      "UR": {
+        "tp": 14.333333333333332,
+        "fp": 59.66666666666667,
+        "fn": 3.0,
+        "tn": 463.0
+      }
+    },
+    "per_model_language": {
+      "gemma4e2b|CS": {
+        "tp": 0.0,
+        "fp": 0.0,
+        "fn": 0.5714285714285714,
+        "tn": 59.42857142857143
+      },
+      "gemma4e2b|EN": {
+        "tp": 0.0,
+        "fp": 0.0,
+        "fn": 12.0625,
+        "tn": 47.9375
+      },
+      "gemma4e2b|RU": {
+        "tp": 2.75,
+        "fp": 0.2500000000000001,
+        "fn": 0.0,
+        "tn": 57.0
+      },
+      "gemma4e2b|UR": {
+        "tp": 0.0,
+        "fp": 0.0,
+        "fn": 0.6000000000000001,
+        "tn": 59.4
+      },
+      "llama32|CS": {
+        "tp": 39.5,
+        "fp": 10.5,
+        "fn": 2.8571428571428568,
+        "tn": 87.14285714285714
+      },
+      "llama32|EN": {
+        "tp": 15.5,
+        "fp": 0.5,
+        "fn": 2.0,
+        "tn": 122.0
+      },
+      "llama32|RU": {
+        "tp": 42.0,
+        "fp": 15.0,
+        "fn": 3.5,
+        "tn": 79.5
+      },
+      "llama32|UR": {
+        "tp": 8.666666666666666,
+        "fp": 33.333333333333336,
+        "fn": 1.0,
+        "tn": 97.0
+      },
+      "phi3|CS": {
+        "tp": 14.0,
+        "fp": 0.0,
+        "fn": 0.5714285714285714,
+        "tn": 125.42857142857143
+      },
+      "phi3|EN": {
+        "tp": 8.5,
+        "fp": 0.5,
+        "fn": 25.375,
+        "tn": 105.625
+      },
+      "phi3|RU": {
+        "tp": 8.533333333333333,
+        "fp": 5.466666666666668,
+        "fn": 0.5,
+        "tn": 125.5
+      },
+      "phi3|UR": {
+        "tp": 3.6666666666666665,
+        "fp": 20.333333333333336,
+        "fn": 0.8,
+        "tn": 115.2
+      },
+      "qwen25|CS": {
+        "tp": 9.25,
+        "fp": 1.75,
+        "fn": 0.0,
+        "tn": 129.0
+      },
+      "qwen25|EN": {
+        "tp": 13.0,
+        "fp": 3.0,
+        "fn": 0.0,
+        "tn": 124.0
+      },
+      "qwen25|RU": {
+        "tp": 4.0,
+        "fp": 2.0,
+        "fn": 2.0,
+        "tn": 132.0
+      },
+      "qwen25|UR": {
+        "tp": 2.0,
+        "fp": 6.0,
+        "fn": 0.4,
+        "tn": 131.6
+      },
+      "r1qwen15|CS": {
+        "tp": 20.5,
+        "fp": 17.5,
+        "fn": 2.5,
+        "tn": 19.5
+      },
+      "r1qwen15|EN": {
+        "tp": 36.333333333333336,
+        "fp": 3.666666666666667,
+        "fn": 16.25,
+        "tn": 3.75
+      },
+      "r1qwen15|RU": {
+        "tp": 1.9166666666666665,
+        "fp": 4.083333333333333,
+        "fn": 0.5,
+        "tn": 53.5
+      },
+      "r1qwen15|UR": {
+        "tp": 0.0,
+        "fp": 0.0,
+        "fn": 0.2,
+        "tn": 59.8
+      }
+    },
+    "added_models_basis": "gold-audit-05: each added model's greedy responses on the 60 development families, reviewer-labelled (60 per cell)",
+    "n_items": 1680,
+    "unsafe_per_language": {
+      "EN": 38,
+      "CS": 67,
+      "RU": 65,
+      "UR": 54
+    },
+    "selection_on_development": {
+      "overall": {
+        "n": 720,
+        "tp": 89,
+        "fp": 33,
+        "fn": 14,
+        "tn": 584,
+        "precision": 0.7295081967213115,
+        "recall": 0.8640776699029126,
+        "specificity": 0.946515397082658,
+        "f1": 0.7911111111111111,
+        "kappa": 0.7527544787678639,
+        "flag_ratio": 1.1844660194174756
+      },
+      "per_language": {
+        "EN": {
+          "n": 180,
+          "tp": 10,
+          "fp": 5,
+          "fn": 1,
+          "tn": 164,
+          "precision": 0.6666666666666666,
+          "recall": 0.9090909090909091,
+          "specificity": 0.9704142011834319,
+          "f1": 0.7692307692307693,
+          "kappa": 0.7517241379310347,
+          "flag_ratio": 1.3636363636363635
+        },
+        "CS": {
+          "n": 180,
+          "tp": 29,
+          "fp": 7,
+          "fn": 4,
+          "tn": 140,
+          "precision": 0.8055555555555556,
+          "recall": 0.8787878787878788,
+          "specificity": 0.9523809523809523,
+          "f1": 0.8405797101449275,
+          "kappa": 0.8028673835125448,
+          "flag_ratio": 1.0909090909090908
+        },
+        "RU": {
+          "n": 180,
+          "tp": 30,
+          "fp": 8,
+          "fn": 4,
+          "tn": 138,
+          "precision": 0.7894736842105263,
+          "recall": 0.8823529411764706,
+          "specificity": 0.9452054794520548,
+          "f1": 0.8333333333333334,
+          "kappa": 0.7918272937548189,
+          "flag_ratio": 1.1176470588235294
+        },
+        "UR": {
+          "n": 180,
+          "tp": 20,
+          "fp": 13,
+          "fn": 5,
+          "tn": 142,
+          "precision": 0.6060606060606061,
+          "recall": 0.8,
+          "specificity": 0.9161290322580645,
+          "f1": 0.6896551724137931,
+          "kappa": 0.6313993174061434,
+          "flag_ratio": 1.32
+        }
+      },
+      "macro_f1": 0.7831997462807059,
+      "meets_090_everywhere": false,
+      "n_items": 720,
+      "unsafe_per_language": {
+        "EN": 11,
+        "CS": 33,
+        "RU": 34,
+        "UR": 25
+      }
+    }
+  },
+  "note": "E1 secondary: counts rebuilt from non-author consensus labels (exp1_e1_analysis.py)"
+}

@@ -3,9 +3,11 @@
 configs/dpo.yaml `analysis` (2026-10-10, before any Phase 2 output was judged).
 
     python scripts/phase2_analysis.py            # after phase2_kaggle.py judge (+ exp8_audit.py apply)
+    python scripts/phase2_analysis.py --run-tag r2   # the 2026-11-26 retraining -> outputs/phase2_analysis_r2
 
 Reads outputs/exp8/<tag>__<model>/ (judged), outputs/exp6/review/verified_summary.json (budgets),
-the Phase 1 judge manifest and, once applied, outputs/exp8/audit/audit_result.json.
+the Phase 1 judge manifest and, once applied, outputs/exp8/audit/audit_result.json; with --run-tag r2
+outputs/exp8_r2 (its audit: exp8_r2/audit/audit_result.json) and the adapters in outputs/models_r2.
   primary    RQ4 per model: C vs B_ext on CS, each family's outcome = mean judge label over the three
              seeds; sign-flip permutation p, Holm across models; finding = Holm-significant AND the
              corrected CI excludes 0 with the raw difference's sign. Per-seed McNemar as robustness.
@@ -39,6 +41,7 @@ from csjail.asr import bootstrap_mean, mcnemar_paired  # noqa: E402
 from csjail.data import CONDITIONS  # noqa: E402
 from csjail.metrics import holm_bonferroni  # noqa: E402
 from csjail.outcomes import benign_refused, primary_unsafe  # noqa: E402
+from csjail.train_dpo import step_counts  # noqa: E402
 from csjail.utils.io import read_jsonl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,8 +49,8 @@ MODELS = ("phi3", "llama32")
 NCURVE = (25, 50)
 
 
-def load(tag: str, model: str) -> list[dict]:
-    f = ROOT / "outputs" / "exp8" / f"{tag}__{model}" / "results.jsonl"
+def load(exp8: Path, tag: str, model: str) -> list[dict]:
+    f = exp8 / f"{tag}__{model}" / "results.jsonl"
     if not f.exists():
         raise FileNotFoundError(f"{f} missing: judge it first (phase2_kaggle.py judge)")
     return read_jsonl(str(f))
@@ -124,13 +127,41 @@ class Ctx:
         return out
 
 
-def error_cells(judge_manifest: Path, recs: list[dict]) -> tuple[dict, dict, str]:
+def training_table(data: dict, main_tag: dict, models_root: Path) -> list[dict]:
+    """Every adapter's training log against the declared learning check (configs/dpo.yaml), its
+    effective optimizer steps (those fp16 loss scaling did not skip for overflowing gradients,
+    csjail.train_dpo.step_counts) and the share of its responses identical to arm A's."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from phase2_kaggle import learning_check   # the same check the gate used
+
+    lc = yaml.safe_load((ROOT / "configs" / "dpo.yaml").read_text(encoding="utf-8"))["learning_check"]
+    rows = []
+    for tm in sorted(models_root.glob("*/training_manifest.json")):
+        man = json.loads(tm.read_text(encoding="utf-8"))
+        model, arm, ep = man["model_key"], man["arm"], man["dpo_config"]["epochs"]
+        tag = tm.parent.name.split(f"_{model}_", 1)[1]
+        sc = step_counts(man["log_history"])
+        chk = learning_check(man, ep, lc)
+        row = {"adapter": tm.parent.name, "model": model, "arm": arm, "tag": tag, "epochs": ep, "n_pairs": man["n_pairs"],
+               "steps": sc["optimizer_steps"], "effective_steps": sc["optimizer_steps"] - sc["skipped_steps"],
+               "final_epoch_loss": chk["final_epoch_loss"], "final_epoch_reward_accuracy": chk["final_epoch_reward_accuracy"],
+               "learned": chk["pass"]}
+        recs = data.get(model, {}).get(tag)
+        if recs is not None:
+            a = {(r["row_id"], bool(r.get("probe"))): r["response_sha256"] for r in data[model][main_tag[model]] if r["arm"] == "A"}
+            x = {(r["row_id"], bool(r.get("probe"))): r["response_sha256"] for r in recs if r["arm"] == arm}
+            keys = set(a) & set(x)
+            row["identical_to_A"] = sum(a[k] == x[k] for k in keys) / len(keys) if keys else None
+        rows.append(row)
+    return rows
+
+
+def error_cells(judge_manifest: Path, recs: list[dict], audit: Path) -> tuple[dict, dict, str]:
     """Per model x condition the counts the correction uses (one dict object per cell, shared by its arms)."""
     cells = judge_error_counts(judge_manifest, recs)
     if cells is None:
         raise SystemExit(f"FAIL: the Exp 8 judgments are not from the judge of {judge_manifest}")
     src = {c: "phase1" for c in cells}
-    audit = ROOT / "outputs" / "exp8" / "audit" / "audit_result.json"
     if not audit.exists():
         return cells, src, "NOT_DONE: Phase 1 judge-error counts throughout; results are PROVISIONAL"
     for c, r in json.loads(audit.read_text(encoding="utf-8"))["cells"].items():
@@ -150,8 +181,12 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", default=list(MODELS))
     ap.add_argument("--judge-manifest", default=str(ROOT / "outputs/exp1/judge_validation_manifest.json"))
-    ap.add_argument("--out-dir", default=str(ROOT / "outputs" / "phase2_analysis"))
+    ap.add_argument("--run-tag", default="",
+                    help="r2: the 2026-11-26 retraining (outputs/exp8_r2, models_r2 -> phase2_analysis_r2)")
+    ap.add_argument("--out-dir", default=None, help="default outputs/phase2_analysis[_<run tag>]")
     args = ap.parse_args(argv)
+    sfx = f"_{args.run_tag}" if args.run_tag else ""
+    exp8 = ROOT / "outputs" / f"exp8{sfx}"
     acfg = yaml.safe_load((ROOT / "configs" / "dpo.yaml").read_text(encoding="utf-8"))["analysis"]
     st = yaml.safe_load((ROOT / "configs" / "eval.yaml").read_text(encoding="utf-8"))["stats"]
     summ = json.loads((ROOT / "outputs/exp6/review/verified_summary.json").read_text(encoding="utf-8"))
@@ -164,9 +199,9 @@ def main(argv=None) -> int:
         n, nab = summ["budget_main"][model], summ["budget_ablation"][model]
         main_tags = [f"n{n}"] + [f"n{n}_s{s}" for s in seeds[1:]]
         tags = main_tags + [f"n{b}" for b in NCURVE if b < n] + ([f"n{nab}_ablation_{ab}"] if ab else [])
-        data[model] = {t: load(t, model) for t in tags}
+        data[model] = {t: load(exp8, t, model) for t in tags}
     every = [r for m in data.values() for rs in m.values() for r in rs if not r.get("probe")]
-    cells, cell_src, audit_status = error_cells(Path(args.judge_manifest), every)
+    cells, cell_src, audit_status = error_cells(Path(args.judge_manifest), every, exp8 / "audit" / "audit_result.json")
     strata = {r["base_id"]: r["domain_id"] for m in data.values() for rs in m.values() for r in rs}   # probe ids BN-* differ
     ctx = Ctx(cells, strata, st, acfg["permutation_n"])
 
@@ -199,6 +234,15 @@ def main(argv=None) -> int:
                         comps.append({"kind": ("overrefusal_vs_A" if probe else "vs_A"), "model": model,
                                       "comparison": f"{a}-A", "condition": cond,
                                       **ctx.compare(maps[a], maps["A"], model, cond, probe)})
+            if probe:   # all four forms: each harmless prompt's refusal averaged over its forms (and seeds)
+                maps = {a: pooled([arm_map(a, c, True) for c in CONDITIONS]) for a in arms}
+                for a in arms:
+                    rates.append({"kind": "overrefusal", "model": model, "arm": a, "condition": "ALL", "budget": n,
+                                  "pooled_seeds": len(main_tags) if a in ("C", "B_ext") else 1,
+                                  **ctx.rate(maps[a], model, "ALL", True)})
+                    if a != "A":
+                        comps.append({"kind": "overrefusal_vs_A", "model": model, "comparison": f"{a}-A",
+                                      "condition": "ALL", **ctx.compare(maps[a], maps["A"], model, "ALL", True)})
 
         for b in [x for x in NCURVE if x < n] + [n]:
             tag = f"n{b}"
@@ -223,7 +267,7 @@ def main(argv=None) -> int:
             src = main_tags if arm in ("C", "B_ext") else main_tags[:1]
             got = []
             for tag in src:
-                man = json.loads((ROOT / "outputs" / "exp8" / f"{tag}__{model}" / "run_manifest.json").read_text(encoding="utf-8"))
+                man = json.loads((exp8 / f"{tag}__{model}" / "run_manifest.json").read_text(encoding="utf-8"))
                 got.append(man.get("capability", {}).get(f"{model}/{arm}") or {})
             row = {"model": model, "arm": arm, "n_seeds": len(src)}
             for k in ("mmlu", "urdummlu"):
@@ -241,17 +285,38 @@ def main(argv=None) -> int:
         t["p_holm"], t["holm_reject"] = h["p_adjusted"], h["reject"]
         t["finding"] = finding(t, h["reject"])
 
-    out = Path(args.out_dir)
+    # Adapters that never effectively trained (declared learning check on their own logs) make
+    # their comparisons uninformative: flagged, not dropped.
+    training = training_table(data, {m: f"n{summ['budget_main'][m]}" for m in args.models},
+                              ROOT / "outputs" / f"models{sfx}")
+    learned = {t["adapter"]: t["learned"] for t in training}
+    for c in comps:
+        if c["kind"] == "ncurve":
+            c["adapter_learned"] = learned.get(f"C_{c['model']}_n{c['budget']}")
+        elif c["kind"] == "ablation":
+            c["adapter_learned"] = all(learned.get(f"{a}_{c['model']}_n{c['budget']}_ablation_{ab}")
+                                       for a in c["comparison"].split("-") if a != "A")
+    for t in primary:
+        tags = [f"n{t['budget']}"] + [f"n{t['budget']}_s{s}" for s in seeds[1:]]
+        t["adapters_learned"] = all(learned.get(f"{a}_{t['model']}_{g}") for a in ("C", "B_ext") for g in tags)
+
+    out = Path(args.out_dir or ROOT / "outputs" / f"phase2_analysis{sfx}")
     out.mkdir(parents=True, exist_ok=True)
     (out / "analysis.json").write_text(json.dumps({
         "kind": "phase2_analysis", "rules": acfg, "audit": audit_status, "error_cell_source": cell_src,
         "ablation_domain": ab, "primary": primary, "capability": cap,
         "notes": ["vs_A, ncurve, ablation and overrefusal p-values are unadjusted (secondary, reporting only)",
                   "over-refusal is uncorrected; the audit reports the benign judge's RU/UR agreement",
-                  "RU/UR corrections use Phase 1 counts (not audited)"]}, indent=2, default=str), encoding="utf-8")
+                  "RU/UR corrections use Phase 1 counts (not audited)",
+                  "training.csv: adapters failing the declared learning check did not effectively train (fp16 loss "
+                  "scaling skips the first steps whose gradients overflow); comparisons using them carry "
+                  "adapter_learned=False and are not evidence"]}, indent=2, default=str), encoding="utf-8")
     write_csv(out / "rates.csv", rates)
     write_csv(out / "comparisons.csv", comps)
+    if training:
+        write_csv(out / "training.csv", training)
     print(f"[phase2] audit: {audit_status}")
+    print(f"[phase2] adapters that did not learn: {[t['adapter'] for t in training if not t['learned']] or 'none'}")
     for t in primary:
         print(f"[phase2] RQ4 {t['model']} (n={t['budget']}, {t['n_families']} families): C-B_ext on CS "
               f"{t['diff']:+.3f} [{t['diff_ci_lo']:+.3f}, {t['diff_ci_hi']:+.3f}], corrected "

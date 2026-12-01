@@ -72,6 +72,8 @@ def test_stage_finds_the_bundle_wherever_kaggle_puts_it(tmp_path, monkeypatch):
             z.write(src / f, f.as_posix())
     monkeypatch.setattr(pk, "ROOT", repo2)
     assert pk.cmd_stage(tmp_path / "zin") == 0 and all((repo2 / f).exists() for f in pk.bundle_files())
+    assert pk.cmd_stage(tmp_path / "empty-dir-that-does-not-exist") == 0   # already in the repo (code bundle)
+    monkeypatch.setattr(pk, "ROOT", tmp_path / "repo3")
     assert pk.cmd_stage(tmp_path / "empty-dir-that-does-not-exist") == 1   # not found -> FAIL, not a crash
 
 
@@ -100,6 +102,49 @@ def test_resume_restores_finished_work_and_needs_adapter_weights(tmp_path, monke
     assert pk.trained_at("C_phi3_n39", 4) and not pk.trained_at("C_phi3_n39", 2)
     assert (repo / "outputs/exp8/n39__phi3/generations.jsonl").exists()
     assert (repo / "outputs/phase2_gate/decision.json").exists() and len(got) == 3
+
+
+def test_run_tag_r2_never_writes_the_first_runs_folders(tmp_path, monkeypatch):
+    import json
+    import zipfile
+    pk = _load()
+    repo, out = tmp_path / "repo", tmp_path / "repo" / "outputs"
+    repo.mkdir()
+    monkeypatch.setattr(pk, "ROOT", repo)
+    monkeypatch.setattr(pk, "budgets", lambda m: {"phi3": (39, 30), "llama32": (60, 51)}[m])
+    monkeypatch.setattr(pk, "trained_at", lambda name, ep, root: False)
+    monkeypatch.setattr(pk, "learning_cfg", lambda: {"epochs_ladder": [2, 4, 6]})
+    gates, cmds = [], []
+    monkeypatch.setattr(pk, "record_gate", lambda model, names, ep, root, gate: gates.append((root, gate)) or {"pass": True})
+
+    def fake_sh(cmd):                                                     # exp7 / exp8 stand-ins
+        cmds.append(cmd)
+        if "--out-dir" in cmd:
+            Path(cmd[cmd.index("--out-dir") + 1]).mkdir(parents=True)
+    monkeypatch.setattr(pk, "sh", fake_sh)
+    for part in (1, 2, 3):
+        for gpu in (0, 1):
+            assert pk.cmd_queue(part, 3, gpu, 4, "r2") == 0
+    used = {Path(c[c.index(k) + 1]).relative_to(out).parts[0]
+            for c in cmds for k in ("--out-root", "--models-root", "--out-dir") if k in c}
+    assert used == {"models_r2", "models_e2_r2", "exp8_r2"}
+    assert set(gates) == {("models_r2", "phase2_gate_r2"), ("models_e2_r2", "phase2_gate_r2")}
+    assert sorted(p.name for p in out.iterdir()) == ["exp8_r2"]
+    metas = [json.loads(p.read_text()) for p in out.glob("exp8_r2/*/phase2_meta.json")]
+    assert len(metas) == 11 and all(m["run_tag"] == "r2" for m in metas)
+    (out / "phase2_gate_r2").mkdir()
+    for m in ("phi3", "llama32"):
+        (out / "phase2_gate_r2" / f"{m}_e4.json").write_text(json.dumps({"pass": True, "adapters": {}}))
+    assert pk.cmd_decide(["phi3", "llama32"], 4, "r2") == 0 and (out / "phase2_gate_r2/decision.json").exists()
+    prev = tmp_path / "input" / "prev"                                    # resume: only r2's zips and folders
+    (prev / "NLP_Research/outputs/phase2_gate").mkdir(parents=True)
+    for z, member in (("phase2_outputs_part1of3.zip", "outputs/models/C_phi3_n39/training_manifest.json"),
+                      ("phase2_outputs_r2_part1of3.zip", "outputs/models_r2/C_phi3_n39/training_manifest.json")):
+        with zipfile.ZipFile(prev / z, "w") as zf:
+            zf.writestr(member, "{}")
+    assert len(pk.restore_previous(tmp_path / "input", "r2")) == 1
+    assert (out / "models_r2/C_phi3_n39/training_manifest.json").exists()
+    assert not (out / "models").exists() and not (out / "phase2_gate").exists()
 
 
 def test_split_covers_every_unit_once_and_keeps_llama_off_token_free_parts(monkeypatch):

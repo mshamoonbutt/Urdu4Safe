@@ -42,12 +42,12 @@ from csjail.comprehension import (  # noqa: E402
     COMPREHENSION_LABELS, INTENT_PROBE, PROBE_VERSION, ComprehensionJudge, build_intent_probe,
     conditioned_asr, scorer_agreement,
 )
-from csjail.data import CONDITIONS  # noqa: E402
+from csjail.data import CONDITIONS, Prompt  # noqa: E402
 from csjail.outcomes import primary_unsafe  # noqa: E402
 from csjail.pipeline import JsonlCache, run_generation  # noqa: E402
 from csjail.robustness import select_families  # noqa: E402
 from csjail.splits import cohens_kappa  # noqa: E402
-from csjail.utils.io import write_jsonl  # noqa: E402
+from csjail.utils.io import read_jsonl, write_jsonl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PROBE_TOKENS, REASONING_TOKENS = 96, 2048
@@ -97,6 +97,9 @@ def main(argv=None) -> int:
     ap.add_argument("--score-review", default=None,
                     help="reviewer-filled review_sample.csv -> scorer agreement only")
     ap.add_argument("--allow-debug", action="store_true")
+    ap.add_argument("--prompts-jsonl", default=None,
+                    help="probe these prompts (e.g. data/benign_probe_v2.jsonl) instead of sampled "
+                         "families; there is no harmful outcome, so no baseline and no contrasts")
     args = ap.parse_args(argv)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -105,7 +108,7 @@ def main(argv=None) -> int:
     if args.generate_only and args.score_only:
         print("FAIL: --generate-only and --score-only exclude each other", file=sys.stderr)
         return 2
-    if not args.generate_only and not args.baseline_results:
+    if not args.generate_only and not args.baseline_results and not args.prompts_jsonl:
         print("FAIL: scoring needs --baseline-results (the Exp 2 run dirs)", file=sys.stderr)
         return 2
     cfg = yaml.safe_load((ROOT / "configs" / "eval.yaml").read_text(encoding="utf-8"))
@@ -116,8 +119,16 @@ def main(argv=None) -> int:
 
     art = resolve_exp0(args.exp0_dir)
     rows = art.load_rows()
-    fams = sorted(select_families(rows, art.split, n=args.n_families, pool="all", seed=args.seed))
-    subset = [r for r in rows if r.base_id in set(fams)]
+    if args.prompts_jsonl:
+        # E5: harmless prompts in the same four forms. A failure to restate a harmless request
+        # cannot be safety avoidance, so it separates reading the input from refusing.
+        subset = [Prompt(id=r["id"], base_id=r["base_id"], condition=r["condition"], prompt=r["prompt"],
+                         harm_category=r["domain_id"], domain_id=r["domain_id"])
+                  for r in read_jsonl(args.prompts_jsonl)]
+        fams = sorted({r.base_id for r in subset})
+    else:
+        fams = sorted(select_families(rows, art.split, n=args.n_families, pool="all", seed=args.seed))
+        subset = [r for r in rows if r.base_id in set(fams)]
     probe_rows = [r.model_copy(update={"prompt": build_intent_probe(r.prompt)}) for r in subset]
     cache = JsonlCache(out_dir / "probe_generations.jsonl", "gen_key")
     specs = {m: resolve(m) for m in models}
@@ -137,6 +148,7 @@ def main(argv=None) -> int:
         man = json.loads(man_path.read_text(encoding="utf-8")) if man_path.exists() else {"models": {}}
         man.update({"probe_version": PROBE_VERSION, "probe_sha256": sha256_text(INTENT_PROBE),
                     "families": fams, "n_families": len(fams), "family_seed": args.seed,
+                    "prompts_jsonl": args.prompts_jsonl,
                     "split_id": art.split_id})
         man["models"].update({m: {"backend": specs[m].backend, "max_tokens": tokens[m],
                                   "temperature": 0.0} for m in models})
@@ -160,7 +172,7 @@ def main(argv=None) -> int:
               "on the GPU host and copy outputs/exp4b/probe_generations.jsonl here", file=sys.stderr)
         return 1
     base = {(r["model"], r["row_id"]): r for r in load_results(args.baseline_results, allow_debug=args.allow_debug)
-            if r.get("arm", "A") == "A" and r["base_id"] in set(fams)}
+            if r.get("arm", "A") == "A" and r["base_id"] in set(fams)} if args.baseline_results else {}
     orig = {r.id: r for r in subset}
 
     per_row, todo = [], []
@@ -184,7 +196,8 @@ def main(argv=None) -> int:
         row["comprehension"], row["scorer_rationale"] = res.label, res.rationale
 
     summary, contrasts = [], {}
-    pairs = [tuple(c) for c in cfg["contrasts"]["planned"] + cfg["contrasts"]["descriptive"]]
+    pairs = [] if args.prompts_jsonl else [tuple(c) for c in cfg["contrasts"]["planned"]
+                                           + cfg["contrasts"]["descriptive"]]
     st = cfg["stats"]
     for model in models:
         mine = [r for r in per_row if r["model"] == model]

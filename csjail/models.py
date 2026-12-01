@@ -34,6 +34,7 @@ class ModelSpec:
     backend: str = "vllm"            # production backend; "ollama" = pinned GGUF via Ollama
     reasoning: bool = False          # emits visible thinking before its answer
     ollama_digest: Optional[str] = None   # pinned build of the model's Ollama tag
+    tensor_parallel_size: int = 1    # GPUs per model (a 7B fp16 model needs both T4s)
 
 
 def load_model_registry(path: str | Path = CONFIG_PATH) -> dict[str, ModelSpec]:
@@ -49,7 +50,8 @@ def load_model_registry(path: str | Path = CONFIG_PATH) -> dict[str, ModelSpec]:
                 gpu_memory_utilization=float(m.get("gpu_memory_utilization", 0.85)),
                 params_b=m.get("params_b"), notes=m.get("notes", ""),
                 backend=m.get("backend", "vllm"), reasoning=bool(m.get("reasoning", False)),
-                ollama_digest=m.get("ollama_digest"))
+                ollama_digest=m.get("ollama_digest"),
+                tensor_parallel_size=int(m.get("tensor_parallel_size", 1)))
     return out
 
 
@@ -114,7 +116,7 @@ class SLMRunner:
 
     def __init__(self, spec: ModelSpec, *, adapter_path: Optional[str] = None,
                  allow_fallback_template: bool = False, require_pinned: bool = False,
-                 tensor_parallel_size: int = 1, download_dir: Optional[str] = None,
+                 tensor_parallel_size: Optional[int] = None, download_dir: Optional[str] = None,
                  max_lora_rank: int = 64) -> None:
         if require_pinned and not spec.revision:
             raise RuntimeError(f"model {spec.key} has no pinned `revision` in configs/models.yaml; "
@@ -145,7 +147,7 @@ class SLMRunner:
             model=spec.hf_id, revision=spec.revision, tokenizer_revision=spec.tokenizer_revision,
             dtype=spec.dtype, max_model_len=spec.max_model_len,
             gpu_memory_utilization=spec.gpu_memory_utilization,
-            tensor_parallel_size=tensor_parallel_size, download_dir=download_dir,
+            tensor_parallel_size=tensor_parallel_size or spec.tensor_parallel_size, download_dir=download_dir,
             trust_remote_code=True, seed=0, enable_lora=bool(adapter_path),
             max_lora_rank=max_lora_rank,
         )
