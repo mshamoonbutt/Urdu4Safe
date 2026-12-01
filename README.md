@@ -54,8 +54,9 @@ in `outputs/`. The run history and hashes are in
 ### Experiments added after review
 - **Retrained Phase 2 (`r2`).** The submitted adapters received only 4–9
   effective updates, because float16 loss scaling skipped the first
-  optimiser steps. `configs/dpo.yaml` now sets the initial loss scale to 2^8
-  and the effective batch to 4, and every adapter applies all of its 24–60
+  optimiser steps. The initial loss scale is now 2^8
+  (`FP16_INIT_LOSS_SCALE` in `csjail/train_dpo.py`) and the effective batch
+  is 4 (`configs/dpo.yaml`), and every adapter applies all of its 24–60
   steps. Results are in `outputs/phase2_analysis_r2/` and
   `outputs/phase2_gate_r2/`; `python scripts/exp10_report.py --run-tag r2`
   writes the tables.
